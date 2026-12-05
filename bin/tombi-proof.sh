@@ -23,8 +23,8 @@
 #      that silently ignored the directive would pass every check above.
 #
 # tombi is not a repo dependency — it runs from a pinned uvx-resolved release,
-# so this reproduces on any machine with uv (which `pixi run` already
-# provides) and does not depend on a global install.
+# so this reproduces on any machine with uv and does not depend on a global
+# install.
 #
 # Usage: bin/tombi-proof.sh
 

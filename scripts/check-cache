@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Compiles a unique crate twice and fails unless sccache wrote the first build
+# to its configured storage and read it back for the second.
+set -euo pipefail
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=scripts/nix-shell.sh
+source "$repo/scripts/nix-shell.sh"
+clapfig_enter_nix_shell "$repo" "${BASH_SOURCE[0]}" "$@"
+
+probe=$(mktemp -d)
+trap 'rm -rf "$probe"' EXIT
+cd "$probe"
+printf 'pub const PROBE: &str = "%s";\n' "$(basename "$probe")" >probe.rs
+stats() { sccache --show-stats --stats-format=json; }
+before=$(stats)
+sccache rustc --crate-name probe --crate-type rlib --emit=link --out-dir . probe.rs
+rm libprobe.rlib
+sccache rustc --crate-name probe --crate-type rlib --emit=link --out-dir . probe.rs
+after=$(stats)
+jq -r '{cache_location, hits: .stats.cache_hits.counts, writes: .stats.cache_writes,
+        write_errors: .stats.cache_write_errors}' <<<"$after"
+if [[ -n ${SCCACHE_GCS_BUCKET:-} ]]; then
+	location="$SCCACHE_GCS_BUCKET"
+else
+	location="$SCCACHE_DIR"
+fi
+jq -en --arg location "$location" --argjson a "$before" --argjson b "$after" \
+	'($b.cache_location | contains($location))
+	 and ($b.stats.cache_hits.counts.Rust // 0) > ($a.stats.cache_hits.counts.Rust // 0)
+	 and $b.stats.cache_writes > $a.stats.cache_writes' >/dev/null
