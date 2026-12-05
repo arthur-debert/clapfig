@@ -95,10 +95,16 @@ That `app_name("myapp")` call sets sensible defaults:
 - Merges env vars prefixed with `MYAPP__`
 - Fills in `#[clapfig(default)]` values for anything not provided
 
-Without clap:
+Without clap (`yaml` is a default feature, so re-enable it to keep YAML files):
 
 ```toml
-clapfig = { version = "0.25", default-features = false, features = ["derive"] }
+clapfig = { version = "0.25", default-features = false, features = ["derive", "yaml"] }
+```
+
+Without YAML (TOML and JSON only, and none of the YAML parser/editor crates):
+
+```toml
+clapfig = { version = "0.25", default-features = false, features = ["clap", "derive"] }
 ```
 
 ## Layer Precedence
@@ -134,7 +140,9 @@ Layers listed later override earlier ones. Omitting a layer excludes it from mer
 
 The default Cargo features include `yaml`. With `default-features = false`,
 TOML and JSON remain available; enabling `yaml` adds YAML parsing, generation
-and comment-preserving edits.
+and comment-preserving edits. In a build without `yaml`, naming `"yaml"` in
+`.formats(...)` or a `.yaml`/`.yml` file returns `UnknownFormat` (see the
+install recipes above).
 
 Config files can be TOML, YAML, or JSON. Formats are **opt-in and ordered** — the default is TOML only, never inferred from cargo features:
 

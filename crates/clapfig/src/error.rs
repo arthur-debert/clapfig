@@ -400,11 +400,14 @@ pub enum ClapfigError {
     #[error(transparent)]
     Format(#[from] crate::format::FormatError),
 
-    /// A format name or file extension resolves to no shipped adapter:
-    /// the builder's `formats(...)` list names an unknown format, a
-    /// file name / explicit path (a persist target, `gen --output`)
-    /// carries an extension no adapter claims, or a file reaching the
-    /// resolve pipeline carries an extension no enabled adapter claims.
+    /// A format name or file extension resolves to no adapter compiled
+    /// into this build: the builder's `formats(...)` list names an
+    /// unknown format, a file name / explicit path (a persist target,
+    /// `gen --output`) carries an extension no adapter claims, or a file
+    /// reaching the resolve pipeline carries an extension no enabled
+    /// adapter claims. YAML (`"yaml"`, `.yaml`, `.yml`) is in this
+    /// error's reach when the crate is built without the `yaml` feature;
+    /// `available` then lists only `toml` and `json`.
     /// Extensionless names are not this error — they fall back to TOML
     /// (exact-name discovery, explicit paths) or the preferred format
     /// (`gen --output`, pipeline parsing).

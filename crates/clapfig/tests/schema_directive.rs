@@ -577,9 +577,18 @@ fn a_multi_line_reference_is_rejected_before_anything_is_generated() {
 
 // --- format capability --------------------------------------------------
 
+/// The enabled shipped formats that have no schema-directive syntax.
+fn formats_without_a_directive() -> Vec<&'static str> {
+    let mut formats = vec!["json"];
+    if cfg!(feature = "yaml") {
+        formats.push("yaml");
+    }
+    formats
+}
+
 #[test]
 fn formats_without_a_directive_refuse_instead_of_dropping_the_reference() {
-    for format in ["yaml", "json"] {
+    for format in formats_without_a_directive() {
         let err = Clapfig::builder(blocks_schema())
             .app_name("edward")
             .file_stem("edward")
@@ -602,14 +611,16 @@ fn formats_without_a_directive_refuse_instead_of_dropping_the_reference() {
 
 #[test]
 fn formats_without_a_directive_still_generate_the_pair_without_one() {
-    let pair = Clapfig::builder(blocks_schema())
-        .app_name("edward")
-        .file_stem("edward")
-        .formats(["yaml"])
-        .artifacts(&ArtifactOptions::new())
-        .unwrap();
-    assert!(!pair.template.contains("#:schema"), "{}", pair.template);
-    assert!(pair.schema.contains("\"BlocksFile\""), "{}", pair.schema);
+    for format in formats_without_a_directive() {
+        let pair = Clapfig::builder(blocks_schema())
+            .app_name("edward")
+            .file_stem("edward")
+            .formats([format])
+            .artifacts(&ArtifactOptions::new())
+            .unwrap();
+        assert!(!pair.template.contains("#:schema"), "{}", pair.template);
+        assert!(pair.schema.contains("\"BlocksFile\""), "{}", pair.schema);
+    }
 }
 
 #[test]
@@ -619,7 +630,7 @@ fn the_template_is_rendered_in_the_preferred_format() {
     let pair = Clapfig::builder(blocks_schema())
         .app_name("edward")
         .file_stem("edward")
-        .formats(["toml", "yaml"])
+        .formats(["toml", "json"])
         .artifacts(&with_reference())
         .unwrap();
     assert_eq!(

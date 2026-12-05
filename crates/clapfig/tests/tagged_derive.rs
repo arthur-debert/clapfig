@@ -254,7 +254,7 @@ fn tagged_field_paths_union_nested_descendants_of_shared_names() {
 
 #[test]
 fn tagged_normalize_keys_renames_tag_and_variant_fields_not_discriminators() {
-    use clapfig::format::{FormatAdapter, JsonAdapter, TomlAdapter, YamlAdapter};
+    use clapfig::format::{FormatAdapter, JsonAdapter, TomlAdapter};
     use clapfig::runtime::{Field, Schema as RtSchema};
 
     let tagged = Shape::from(
@@ -279,16 +279,18 @@ fn tagged_normalize_keys_renames_tag_and_variant_fields_not_discriminators() {
             .build(),
     );
 
-    for (adapter, tag_needle, field_needle, disc_needle) in [
-        (
-            &TomlAdapter as &dyn FormatAdapter,
-            "block-kind",
-            "crate-path",
-            "rust",
-        ),
-        (&YamlAdapter, "block-kind", "crate-path", "rust"),
+    let mut adapters: Vec<(&dyn FormatAdapter, &str, &str, &str)> = vec![
+        (&TomlAdapter, "block-kind", "crate-path", "rust"),
         (&JsonAdapter, "block-kind", "crate-path", "rust"),
-    ] {
+    ];
+    #[cfg(feature = "yaml")]
+    adapters.push((
+        &clapfig::format::YamlAdapter,
+        "block-kind",
+        "crate-path",
+        "rust",
+    ));
+    for (adapter, tag_needle, field_needle, disc_needle) in adapters {
         for shape in [&tagged, &nested] {
             let text = Clapfig::builder(shape.clone())
                 .app_name("demo")

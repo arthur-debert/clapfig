@@ -12,13 +12,22 @@ Add clapfig to your `Cargo.toml`:
 clapfig = "0.25"
 ```
 
-This pulls in the `clap` feature by default, which gives you the `config`
-subcommand integration, and the `derive` feature for
-`#[derive(clapfig::Schema)]`. If you don't use clap:
+This pulls in the default features: `clap`, which gives you the `config`
+subcommand integration; `derive`, for `#[derive(clapfig::Schema)]`; and
+`yaml`, for YAML config files. If you don't use clap, turn off the defaults
+and re-enable the other two:
 
 ```toml
 [dependencies]
-clapfig = { version = "0.25", default-features = false, features = ["derive"] }
+clapfig = { version = "0.25", default-features = false, features = ["derive", "yaml"] }
+```
+
+If your app reads only TOML and JSON, drop `yaml` and its parser/editor
+dependencies:
+
+```toml
+[dependencies]
+clapfig = { version = "0.25", default-features = false, features = ["clap", "derive"] }
 ```
 
 ## Define your config struct

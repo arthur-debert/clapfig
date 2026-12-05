@@ -25,9 +25,14 @@
 //! YAML and JSON refuse.
 //!
 //! This module holds the contract and its pure data structures; the
-//! adapters themselves live in [`toml`], [`yaml`], and [`json`], and the
+//! adapters themselves live in [`toml`], `yaml`, and [`json`], and the
 //! shared walkers they drive — the schema → template traversal and the
 //! edit path-walk — live in the private `template` and `edit` submodules.
+//!
+//! The `yaml` module and `YamlAdapter` exist only with the `yaml` Cargo
+//! feature (on by default). Without it the shipped set is TOML and JSON,
+//! and naming YAML (in `formats(...)` or by a `.yaml`/`.yml` extension)
+//! is an `UnknownFormat` error.
 
 pub(crate) mod edit;
 pub mod json;
@@ -630,8 +635,9 @@ impl FormatRegistry {
 }
 
 /// Construct the built-in adapter for a canonical format name, if the name
-/// is known. The name set matches [`FormatAdapter::name`] of the shipped
-/// adapters: `"toml"`, `"yaml"`, `"json"`.
+/// is known. The name set matches [`FormatAdapter::name`] of the adapters
+/// compiled into this build: `"toml"`, `"json"`, and — with the `yaml`
+/// feature — `"yaml"`.
 pub(crate) fn builtin_adapter(name: &str) -> Option<Box<dyn FormatAdapter>> {
     match name {
         "toml" => Some(Box::new(toml::TomlAdapter)),
@@ -642,7 +648,8 @@ pub(crate) fn builtin_adapter(name: &str) -> Option<Box<dyn FormatAdapter>> {
     }
 }
 
-/// The canonical names of every built-in adapter, for error messages.
+/// The canonical names of every built-in adapter compiled into this build,
+/// for error messages.
 pub(crate) fn builtin_names() -> Vec<String> {
     ["toml", "yaml", "json"]
         .into_iter()

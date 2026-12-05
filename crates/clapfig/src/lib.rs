@@ -175,11 +175,15 @@
 //! For [clap](https://docs.rs/clap) users, an optional adapter (the `cli`
 //! module, behind the `clap` Cargo feature, on by default) provides drop-in
 //! derive types that give your app `config gen|list|get|set|unset|schema`
-//! subcommands with zero boilerplate. To use clapfig without clap:
+//! subcommands with zero boilerplate. To use clapfig without clap (keeping
+//! the default `yaml` feature):
 //!
 //! ```toml
-//! clapfig = { version = "...", default-features = false, features = ["derive"] }
+//! clapfig = { version = "...", default-features = false, features = ["derive", "yaml"] }
 //! ```
+//!
+//! The `yaml` Cargo feature (on by default) provides the YAML format
+//! adapter; without it, TOML and JSON remain available.
 //!
 //! # Layer precedence
 //!

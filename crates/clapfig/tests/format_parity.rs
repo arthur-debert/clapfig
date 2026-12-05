@@ -9,6 +9,7 @@
 //! Divergence-by-design (datetime lexical forms ride strings in YAML and
 //! are coerced by the schema pass) is covered by the same equality: the
 //! *resolved* trees must match even where the file-level spelling differs.
+#![cfg(feature = "yaml")]
 
 use clapfig::Clapfig;
 use clapfig::error::ClapfigError;
