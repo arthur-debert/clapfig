@@ -170,8 +170,8 @@ impl DiscoveryRecord {
 /// Origin facts of a value that exists: file, span, env var, URL query
 /// key, input type.
 ///
-/// Flattened onto [`UnknownKeyInfo`] / [`UnknownKeyContext`] /
-/// [`CollectedUnknown`] (those types already carried some of these).
+/// Flattened onto [`UnknownKeyInfo`] / [`crate::UnknownKeyContext`] /
+/// [`crate::CollectedUnknown`] (those types already carried some of these).
 /// Boxed on [`ClapfigError::InvalidValue`] so the error enum stays
 /// small (`clippy::result_large_err`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

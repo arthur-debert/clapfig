@@ -159,7 +159,7 @@ fn agreed_doc(docs: Vec<Vec<String>>) -> Option<Vec<String>> {
 /// close enough.
 /// [`nearest_key`] against a document-root [`Shape`]. A root Map has no
 /// addressable keys, so there is never a suggestion. Tagged roots use
-/// [`crate::overrides::valid_keys_shape`].
+/// the same key set the override layer accepts.
 pub fn nearest_key_shape(shape: &Shape, key: &str, normalize_keys: bool) -> Option<String> {
     match shape {
         Shape::Object(schema) => nearest_key(schema, key, normalize_keys),

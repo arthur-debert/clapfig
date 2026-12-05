@@ -38,7 +38,7 @@
 //! after patching — the result must reparse to exactly the intended tree —
 //! and any shape the stack cannot patch honestly (sequence items, flow
 //! collection members whose line the patcher would mangle) surfaces as the
-//! typed [`UnsupportedByFormat`](super::UnsupportedByFormat) refusal
+//! typed [`UnsupportedByFormat`] refusal
 //! instead of silent corruption.
 
 use std::collections::BTreeMap;

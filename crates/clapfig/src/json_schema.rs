@@ -1,7 +1,7 @@
 //! JSON Schema generation from a config schema.
 //!
 //! Entry point is [`generate_schema`]: it takes `impl Into<Shape>`
-//! (a runtime [`Schema`], a [`Shape`](crate::runtime::Shape), or a
+//! (a runtime [`Schema`], a [`Shape`], or a
 //! derive type's [`Schema::shape`](crate::Schema::shape)). A root map
 //! is `type: object` plus `additionalProperties` of the item at the
 //! document root. Useful for auto-generating UI editors, external
@@ -32,7 +32,7 @@
 //!   — as do `config gen` and the missing-file seeding `config set`
 //!   does, which render the template from that same shape.
 //! - **Docs**: schema and field doc lines become `description`.
-//! - **Types**: converted recursively from each node's [`Shape`](crate::runtime::Shape)
+//! - **Types**: converted recursively from each node's [`Shape`]
 //!   / [`LeafType`]. String → `"string"`, integer → `"integer"` (with
 //!   declared bounds as `minimum`/`maximum`), float → `"number"`, bool →
 //!   `"boolean"`, datetime → `"string"` with an `anyOf` covering TOML's

@@ -98,8 +98,7 @@ impl ser::Error for SerializeError {
 ///
 /// This is how typed data (defaults, override values, user structs) enters
 /// the value model. Fails on shapes the model cannot hold: non-string map
-/// keys, integers beyond `i64`, bytes, and a bare `None`/unit ([module
-/// docs](self)).
+/// keys, integers beyond `i64`, bytes, and a bare `None`/unit.
 pub fn to_value<T: Serialize>(value: T) -> Result<Value, SerializeError> {
     value.serialize(ValueSerializer)
 }
