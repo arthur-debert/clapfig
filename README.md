@@ -212,3 +212,33 @@ See the [Resolver docs](https://docs.rs/clapfig/latest/clapfig/struct.Resolver.h
 - [Editor-Discoverable Config Files](docs/editor-schemas.md) — generating a config template and its JSON Schema together, bound by a `#:schema` directive
 
 **API reference**: the full API with design rationale lives in the [crate-level docs on docs.rs](https://docs.rs/clapfig).
+
+## Development
+
+Contributions welcome. Use the [issue tracker](https://github.com/arthur-debert/clapfig/issues) for bugs and feature requests.
+
+Install Git, Bash, [Nix](https://determinate.systems/nix-installer), and Python 3.11 (available as `python3.11`, for the release verifier). `flake.nix` defines the dev shell: the Rust toolchain from `rust-toolchain.toml`, cargo-release, Lefthook, Prettier, markdownlint, ShellCheck, sccache, and Doppler. Prepare a checkout once, then run the same checks as CI:
+
+```bash
+scripts/session-start
+scripts/quality
+```
+
+`scripts/session-start` builds the dev shell and installs the pre-commit hook. Claude and Codex run it when a session or sub-agent starts; select the **clapfig** local environment for a new Codex Desktop worktree to run it during setup. Repository scripts that need the pinned tools re-run themselves inside the shell (`scripts/nix-shell.sh`). For interactive work, use `nix develop` or allow the `.envrc` with direnv.
+
+`scripts/quality` checks JSON, YAML, and Markdown formatting, runs ShellCheck, rustfmt, and Clippy, runs the library tests without the `yaml` feature (`bin/check-no-yaml`) and the full test suite, and builds the documentation with warnings denied.
+
+Cargo compiles through sccache (`.cargo/config.toml`). The dev shell chooses its storage in `scripts/cache-env.sh`: a `clapfig` subdirectory of the local cache disk named by `SCCACHE_DIR` (or the dev-device settings) when it exists, and otherwise the shared GCS bucket, with the key from `SCCACHE_GCS_KEY` or your Doppler login. `scripts/check-cache` compiles a probe twice and fails unless sccache wrote it and read it back.
+
+### Releasing
+
+`clapfig-derive` and `clapfig` share one version and one `vX.Y.Z` tag. Publishing requires GitHub CLI access, Git push permission, and a crates.io token in `CARGO_REGISTRY_TOKEN`. Preview a patch release before executing it:
+
+```bash
+scripts/release/publish patch
+scripts/release/publish patch --execute
+```
+
+Dispatch the same publisher with `gh workflow run publish.yml --ref main -f bump=patch`; `minor` and `major` are also accepted. The workflow takes `RELEASE_TOKEN`, `CRATES_IO_KEY`, and `SCCACHE_GCS_KEY` from the repository secrets, and its tag push starts `github-release.yml`.
+
+For a published tag, `scripts/release/verify-published vMAJOR.MINOR.PATCH` checks both crates on crates.io against its commit. `scripts/release/github vMAJOR.MINOR.PATCH` verifies the packages and creates the matching GitHub release if absent.

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Runs Lefthook from the dev shell. Git hooks call it through lefthook.yml.
+set -euo pipefail
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=scripts/nix-shell.sh
+source "$repo/scripts/nix-shell.sh"
+clapfig_enter_nix_shell "$repo" "${BASH_SOURCE[0]}" "$@"
+exec lefthook "$@"

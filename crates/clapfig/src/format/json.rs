@@ -8,7 +8,7 @@
 //! for JSON, with no known operation-level refusals:
 //!
 //! - [`parse`](JsonAdapter::parse): one walk over the source emits the
-//!   owned [`Value`] tree and the path → [`SpanEntry`](super::SpanEntry)
+//!   owned [`Value`] tree and the path → [`SpanEntry`]
 //!   index (ADR-0005, ADR-0006). The `"//"` comment-key convention is
 //!   applied in that same walk: every `//`-prefixed member is format
 //!   syntax owned by this adapter and is stripped before the core

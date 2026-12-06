@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+project_root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
+# shellcheck source=scripts/nix-shell.sh
+source "$project_root/scripts/nix-shell.sh"
+clapfig_enter_nix_shell "$project_root" "$0" "$@"
+cd "$project_root"
+
+printf 'Checking JSON and YAML formatting\n'
+files=()
+while IFS= read -r -d '' file; do
+    [[ -f "$file" ]] && files+=("$file")
+done < <(git ls-files -z -- '*.json' '*.yml' '*.yaml')
+if ((${#files[@]})); then prettier --check "${files[@]}"; fi
+
+printf 'Checking Markdown\n'
+files=()
+while IFS= read -r -d '' file; do
+    [[ -f "$file" ]] || continue
+    [[ -f "${file%.md}.lex" ]] && continue
+    files+=("$file")
+done < <(git ls-files -z -- '*.md')
+if ((${#files[@]})); then markdownlint "${files[@]}"; fi
+
+printf 'Checking shell scripts\n'
+files=()
+while IFS= read -r -d '' file; do
+    [[ -f "$file" ]] || continue
+    case "$file" in
+        *.sh | *.env) files+=("$file") ;;
+        *)
+            IFS= read -r first_line < "$file" || true
+            if [[ "$first_line" =~ ^\#!.*(bash|/sh)$ ]]; then files+=("$file"); fi
+            ;;
+    esac
+done < <(git ls-files -z -- '*.sh' '*.env' 'scripts/*' 'bin/*')
+if ((${#files[@]})); then shellcheck -x "${files[@]}"; fi
+
+printf 'Checking Python syntax\n'
+while IFS= read -r -d '' file; do
+    [[ -f "$file" ]] || continue
+    IFS= read -r first_line < "$file" || true
+    if [[ "$file" == *.py || "$first_line" =~ ^\#!.*python ]]; then
+        python3 - "$file" <<'PYTHON'
+import pathlib
+import sys
+path = pathlib.Path(sys.argv[1])
+compile(path.read_bytes(), str(path), "exec")
+PYTHON
+    fi
+done < <(git ls-files -z -- '*.py' 'scripts/*')
+
+if [[ ${1:-} == --staged ]]; then
+    rust_changes=$(git diff --cached --name-only --no-renames -- \
+        '*.rs' ':(glob)**/Cargo.toml' ':(glob)**/Cargo.lock' \
+        '.cargo/config' '.cargo/config.toml' 'rust-toolchain' 'rust-toolchain.toml' \
+        'rustfmt.toml' '.rustfmt.toml' 'clippy.toml' '.clippy.toml' \
+        'flake.nix' 'flake.lock' 'scripts/cache-env.sh')
+    [[ -n "$rust_changes" ]] || exit 0
+fi
+
+CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-target}
+if [[ "$CARGO_TARGET_DIR" != /* ]]; then
+    CARGO_TARGET_DIR="$project_root/$CARGO_TARGET_DIR"
+fi
+export CARGO_TARGET_DIR
+
+printf 'Checking Rust formatting\n'
+cargo fmt --all -- --check
+printf 'Checking Rust with Clippy\n'
+cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+printf 'Running library tests without YAML support\n'
+bin/check-no-yaml
+printf 'Running Rust tests\n'
+cargo test --locked --workspace --all-features
+printf 'Checking Rust documentation\n'
+RUSTDOCFLAGS='-D warnings' cargo doc --locked --workspace --all-features --no-deps

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Prepares a checkout for a session or sub-agent: builds or reuses the dev
+# shell and installs the Git hooks. Claude and Codex run it from their
+# SessionStart and SubagentStart hooks.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+bash scripts/lefthook install

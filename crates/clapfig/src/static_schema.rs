@@ -2,7 +2,7 @@
 //! `#[derive(clapfig::Schema)]` proc macro.
 //!
 //! The runtime-side [`Schema`](crate::runtime::Schema) holds owned
-//! `String` / `Vec` / [`Value`](crate::value::Value) data. That shape is convenient for a
+//! `String` / `Vec` / [`Value`] data. That shape is convenient for a
 //! builder-built schema but unfit for a `const SCHEMA: ... = ...` form, so
 //! the macro emits a parallel tree whose every field is `&'static`. At
 //! first call, [`Schema::schema`] caches a converted
@@ -14,7 +14,7 @@
 //! enums, and internally tagged enums via `tagged_tag` /
 //! `tagged_variants`). `HashMap`/`BTreeMap` typed roots construct
 //! [`Shape::Map`](crate::runtime::Shape::Map) at
-//! [`Schema::shape`](Schema::shape) time. Walkers take
+//! [`Schema::shape`] time. Walkers take
 //! [`runtime::Shape`](crate::runtime::Shape).
 //!
 //! This file is the single source of truth for that mirror.
@@ -1064,7 +1064,7 @@ pub fn cached_runtime_schema_arc(
 
 /// `Arc`-returning cache for a document-root [`runtime::Shape`](crate::runtime::Shape).
 ///
-/// The init closure typically calls [`Schema::shape`](Schema::shape) so
+/// The init closure typically calls [`Schema::shape`] so
 /// unit-enum vs object is decided the same way as the uncached accessor.
 pub fn cached_runtime_shape_arc(
     cell: &'static OnceLock<Arc<RuntimeShape>>,

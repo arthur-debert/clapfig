@@ -52,7 +52,7 @@
 //! everything. The node every consumer walks is
 //! [`runtime::Shape`] — leaf, named-field object, homogeneous map,
 //! homogeneous array, or internally tagged union.
-//! [`runtime::Schema`](runtime::Schema) stays the named-field object
+//! [`runtime::Schema`] stays the named-field object
 //! constructor, not the node. Legal typed document roots are a
 //! named-field struct, an internally tagged `#[serde(tag = "...")]`
 //! enum, or `BTreeMap<String, T>` / `HashMap<String, T>` where
@@ -911,7 +911,7 @@ pub use types::{Boundary, ConfigAction, InputType, Layer, SearchMode, SearchPath
 ///   and `load()` returns a typed `C`.
 /// - [`Clapfig::builder(schema)`](Clapfig::builder) — the Map-out path:
 ///   the schema is `impl Into<runtime::Shape>` (a
-///   [`runtime::Schema`](crate::runtime::Schema) converts as
+///   [`runtime::Schema`] converts as
 ///   [`Shape::Object`](crate::runtime::Shape::Object)), and `load()`
 ///   returns a value [`Map`](crate::value::Map). Object-root, root-Map,
 ///   and tagged object-root load are in.
@@ -923,11 +923,11 @@ pub struct Clapfig;
 
 impl Clapfig {
     /// Entry point for the Map-out path: build a config pipeline from a
-    /// [`runtime::Shape`](crate::runtime::Shape) instead of a compile-time
+    /// [`runtime::Shape`] instead of a compile-time
     /// derive.
     ///
     /// `schema` is `impl Into<Shape>` so today's object-root callers keep
-    /// passing a [`runtime::Schema`](crate::runtime::Schema) (`From` wraps
+    /// passing a [`runtime::Schema`] (`From` wraps
     /// it as [`Shape::Object`](crate::runtime::Shape::Object)). Legal
     /// document roots are Object, Map, and Tagged; Leaf and Array are
     /// valid nested shapes and panic when used as the document root.
@@ -970,7 +970,7 @@ impl Clapfig {
     }
 
     /// Entry point for the typed path: build a config pipeline from a
-    /// type that is a legal [`DocumentRoot`](crate::static_schema::DocumentRoot):
+    /// type that is a legal [`DocumentRoot`]:
     /// a named-field struct deriving `#[derive(clapfig::Schema)]`, an
     /// internally tagged `#[serde(tag = "...")]` enum, or
     /// `BTreeMap<String, T>` / `HashMap<String, T>` where `T: Schema`.

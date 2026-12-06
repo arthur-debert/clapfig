@@ -1,0 +1,5 @@
+[toolchain]
+channel = "1.96.1"
+components = ["rustfmt", "clippy"]
+# tests/pointer_width_cross_compile.rs builds a crate for a 32-bit target.
+targets = ["wasm32-unknown-unknown"]
