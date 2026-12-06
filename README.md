@@ -239,6 +239,6 @@ scripts/release/publish patch
 scripts/release/publish patch --execute
 ```
 
-Dispatch the same publisher with `gh workflow run publish.yml --ref main -f bump=patch`; `minor` and `major` are also accepted. The workflow takes `RELEASE_TOKEN`, `CRATES_IO_KEY`, and `SCCACHE_GCS_KEY` from the repository secrets, and its tag push starts `github-release.yml`.
+Dispatch the same publisher with `gh workflow run publish.yml --ref main -f bump=patch`; `minor` and `major` are also accepted. The workflow loads `RELEASE_TOKEN`, `CARGO_REGISTRY_TOKEN` and `SCCACHE_GCS_KEY` from Doppler's `github/prd` config through the repository secret `DOPPLER_TOKEN` (a read-only service token), and its tag push starts `github-release.yml`.
 
 For a published tag, `scripts/release/verify-published vMAJOR.MINOR.PATCH` checks both crates on crates.io against its commit. `scripts/release/github vMAJOR.MINOR.PATCH` verifies the packages and creates the matching GitHub release if absent.
