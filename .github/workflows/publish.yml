@@ -32,13 +32,19 @@ jobs:
 
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
 
+      # Exports RELEASE_TOKEN, CARGO_REGISTRY_TOKEN and SCCACHE_GCS_KEY from
+      # Doppler's github/prd config without writing into the checkout, which
+      # cargo-release requires to be clean.
+      - name: Load secrets from Doppler
+        uses: DopplerHQ/secrets-fetch-action@451892f16195f9ac360e1a5bcbf0b5fd0e957534 # v2.0.0
+        with:
+          doppler-token: ${{ secrets.DOPPLER_TOKEN }}
+          inject-env-vars: true
+
       - name: Publish the workspace
         id: publish
         env:
           BUMP: ${{ inputs.bump }}
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_KEY }}
-          SCCACHE_GCS_KEY: ${{ secrets.SCCACHE_GCS_KEY }}
         run: scripts/release/configure-git scripts/release/publish "$BUMP" --execute --no-confirm
 
       - name: Preserve release commit after failure
