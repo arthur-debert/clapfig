@@ -517,8 +517,10 @@ mod tests {
     #[test]
     fn listing_display_is_format_aware() {
         // The active format spells the assignment lines: TOML `k = v`,
-        // YAML `k: v`, JSON `"k": v`.
+        // YAML `k: v`, JSON `"k": v`, plist `<key>k</key> v`.
         use crate::format::JsonAdapter;
+        #[cfg(feature = "plist")]
+        use crate::format::PlistAdapter;
         #[cfg(feature = "yaml")]
         use crate::format::YamlAdapter;
         let entries = |a: &dyn FormatAdapter| {
@@ -531,13 +533,17 @@ mod tests {
         #[cfg(feature = "yaml")]
         assert_eq!(entries(&YamlAdapter), "database.url: pg://");
         assert_eq!(entries(&JsonAdapter), "\"database.url\": pg://");
+        #[cfg(feature = "plist")]
+        assert_eq!(entries(&PlistAdapter), "<key>database.url</key> pg://");
     }
 
     #[test]
     fn key_value_display_is_format_aware() {
         // Doc lines follow the format's comment spelling; JSON (no real
-        // comments) uses its `//` convention.
+        // comments) uses its `//` convention; plist uses XML comments.
         use crate::format::JsonAdapter;
+        #[cfg(feature = "plist")]
+        use crate::format::PlistAdapter;
         #[cfg(feature = "yaml")]
         use crate::format::YamlAdapter;
         let get = |a: &dyn FormatAdapter| {
@@ -550,6 +556,11 @@ mod tests {
         #[cfg(feature = "yaml")]
         assert_eq!(get(&YamlAdapter), "# The port.\nport: 8080");
         assert_eq!(get(&JsonAdapter), "// The port.\n\"port\": 8080");
+        #[cfg(feature = "plist")]
+        assert_eq!(
+            get(&PlistAdapter),
+            "<!-- The port. -->\n<key>port</key> 8080"
+        );
     }
 
     #[test]

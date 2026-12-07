@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an optional `plist` feature for XML property-list configuration files (`.plist`), off by default. Parsing locates errors in the source, `config gen` writes templates documented with XML comments, and `config set` / `config unset` splice the file so comments and layout outside the edited element are kept. `<data>` elements, integers outside `i64`, and text XML 1.0 cannot carry are typed errors. Binary plists are not supported. See ADR-0011.
+
 ## 0.27.0 - 2026-12-05
 
 - Add a default-enabled `yaml` feature. Disabling it removes the YAML parser and editor dependencies while TOML and JSON configuration remain available. Explicit YAML formats and filenames return `UnknownFormat`.

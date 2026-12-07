@@ -1711,9 +1711,11 @@ mod tests {
     // equivalent, edits land on the spelling the document already uses,
     // and missing paths/files come out kebab-case. Format-agnostic by
     // construction (the logic lives before the adapter seam), so every
-    // scenario runs against all three adapters.
+    // scenario runs against every built-in adapter.
 
     use crate::format::JsonAdapter;
+    #[cfg(feature = "plist")]
+    use crate::format::PlistAdapter;
     #[cfg(feature = "yaml")]
     use crate::format::YamlAdapter;
 
@@ -1727,6 +1729,13 @@ mod tests {
             (
                 &JsonAdapter,
                 format!("{{\n  \"database\": {{\n    \"{leaf}\": 5\n  }}\n}}\n"),
+            ),
+            #[cfg(feature = "plist")]
+            (
+                &PlistAdapter,
+                format!(
+                    "<plist>\n<dict>\n\t<key>database</key>\n\t<dict>\n\t\t<key>{leaf}</key>\n\t\t<integer>5</integer>\n\t</dict>\n</dict>\n</plist>\n"
+                ),
             ),
         ]
     }
@@ -1814,6 +1823,11 @@ mod tests {
             #[cfg(feature = "yaml")]
             (&YamlAdapter, "host: h\n"),
             (&JsonAdapter, "{\n  \"host\": \"h\"\n}\n"),
+            #[cfg(feature = "plist")]
+            (
+                &PlistAdapter,
+                "<plist>\n<dict>\n\t<key>host</key>\n\t<string>h</string>\n</dict>\n</plist>\n",
+            ),
         ];
         for (adapter, base) in bases {
             let out = set_in_document(
@@ -1848,6 +1862,8 @@ mod tests {
             #[cfg(feature = "yaml")]
             &YamlAdapter,
             &JsonAdapter,
+            #[cfg(feature = "plist")]
+            &PlistAdapter,
         ];
         for adapter in adapters {
             for action_key in ["database.pool-size", "database.pool_size"] {
@@ -1935,6 +1951,11 @@ mod tests {
             (
                 &JsonAdapter,
                 "{\n  \"database\": {\n    \"pool-size\": 5,\n    \"pool_size\": 6\n  }\n}\n",
+            ),
+            #[cfg(feature = "plist")]
+            (
+                &PlistAdapter,
+                "<plist><dict><key>database</key><dict><key>pool-size</key><integer>5</integer><key>pool_size</key><integer>6</integer></dict></dict></plist>",
             ),
         ]
     }
@@ -2063,6 +2084,7 @@ mod tests {
             "toml" => format!("host = \"h\"\n{doc}"),
             "yaml" => format!("host: h\n{doc}"),
             "json" => doc.replacen("{\n", "{\n  \"host\": \"h\",\n", 1),
+            "plist" => doc.replacen("<dict>", "<dict><key>host</key><string>h</string>", 1),
             other => panic!("unexpected adapter {other}"),
         }
     }

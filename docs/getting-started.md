@@ -141,7 +141,8 @@ let config: AppConfig = Clapfig::typed::<AppConfig>()
 ```
 
 This discovers `myapp.toml`, `myapp.yaml` (or `myapp.yml`), or `myapp.json`
-in every search directory. The rules:
+in every search directory. XML property lists (`myapp.plist`, enabled with
+`"plist"`) need clapfig's optional `plist` Cargo feature. The rules:
 
 - **Formats are opt-in and ordered.** Without a `.formats(...)` call the
   default is TOML only — never inferred from compiled-in cargo features.

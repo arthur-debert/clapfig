@@ -90,6 +90,7 @@ format**, independent of the enabled-formats list:
 myapp config gen --output myapp.toml
 myapp config gen --output myapp.yaml   # YAML template
 myapp config gen --output myapp.json   # JSON template
+myapp config gen --output myapp.plist  # plist template (`plist` feature)
 myapp config gen --output myapp.toml --force
 ```
 
@@ -131,6 +132,14 @@ flip side is that the `//` key namespace is **reserved** — a `//`-prefixed
 member in a JSON config file is always a comment, never a configuration
 key. The exported JSON Schema (`config schema`) allowlists the `^//`
 pattern so third-party validators accept documented templates too.
+
+Plist templates use native `<!-- -->` comments. A defaultless field is a
+commented `<key>…</key>` line, and the one-entry examples for arrays, maps,
+and tagged variants are XML blocks between a `<!--` line and a `-->` line,
+so deleting those two lines uncomments one. XML comments cannot contain
+`--`: prose shows it as `- -`, and commented XML spells the second dash
+`&#45;`, which reads back as `-` once uncommented.
+
 Tagged unions export as `oneOf` with a `const` on the tag field; a root
 map is `type: object` plus `additionalProperties` of the item at the
 document root.
@@ -337,6 +346,12 @@ rewrite:
   Every YAML edit is verified after patching: the result must reparse to
   exactly the intended tree, so a refusal is always safe — the file is
   never left mangled.
+- **Plist** (`plist` feature) — edits splice the source: a replaced value
+  swaps its element, a new key lands before its parent's `</dict>` at the
+  file's indentation, and an unset key loses its `<key>` through the end of
+  its value. XML comments and layout outside that range are kept byte for
+  byte, and each edit is verified by re-parsing like YAML's. Comments that
+  document an unset key stay in the file.
 
 If the target file doesn't exist, `config set` creates a new one seeded from
 the generated template — so the user gets doc comments for every field out of
@@ -389,7 +404,7 @@ The `KeyValue`, `Listing`, and `ValueSet` variants also carry a
 `rendered` field — the display block spelled in the **active format**
 (the scope file's format for scoped operations, the preferred format for
 merged views): `key = value` under TOML, `key: value` under YAML,
-`"key": value` under JSON. `Display` (and therefore `handle_and_print` /
+`"key": value` under JSON, `<key>key</key> value` under plist. `Display` (and therefore `handle_and_print` /
 `handle_to_string`) prints that spelling, so `config get`/`list` output
 matches the format your users actually write.
 

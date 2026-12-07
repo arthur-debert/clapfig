@@ -75,8 +75,8 @@ rejected value is `ClapfigError::InvalidSchemaReference`.
 
 The directive is format syntax, so the format adapter spells it
 (`Operation::SchemaDirective` in ADR-0002's capability matrix). TOML declares
-it and writes `#:schema <reference>`. YAML and JSON declare no directive:
-asking for artifacts with a reference under either refuses with the typed
+it and writes `#:schema <reference>`. YAML, JSON, and plist declare no
+directive: asking for artifacts with a reference under any of them refuses with the typed
 `UnsupportedByFormat` error rather than quietly dropping the binding. Without
 a reference, every format generates the pair.
 

@@ -21,6 +21,7 @@ url = ["dep:percent-encoding"]
 rich-errors = ["dep:miette"]
 derive = ["dep:clapfig-derive"]
 yaml = ["dep:serde_norway", "dep:yamlpath", "dep:yamlpatch", "dep:yaml_serde"]
+plist = ["dep:plist", "dep:quick-xml"]
 
 [dependencies]
 clap = { version = "4", features = ["derive", "string"], optional = true }
@@ -37,6 +38,12 @@ toml_datetime = { version = "0.6", features = ["serde"] }
 toml_edit = "0.22"
 directories = "6"
 percent-encoding = { version = "2", optional = true }
+# The plist stack (ADR-0011), confined to src/format/plist.rs: `plist`
+# renders every value clapfig writes; parse is an owned walk over
+# quick-xml events, held to the series `plist` itself uses so the tree
+# carries one XML parser.
+plist = { version = "1.10", optional = true, default-features = false }
+quick-xml = { version = "0.42", optional = true }
 miette = { version = "7", features = ["fancy"], optional = true }
 thiserror = "2"
 # The YAML stack (ADR-0003), confined to src/format/yaml.rs: serde_norway

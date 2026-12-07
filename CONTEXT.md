@@ -12,7 +12,7 @@ programmatic overrides, URL query strings. Orthogonal to format.
 _Avoid_: source (see **Origin**), layer kind
 
 **Format**:
-A serialization syntax for file inputs (TOML, YAML, JSON), implemented as a
+A serialization syntax for file inputs (TOML, YAML, JSON, XML plist), implemented as a
 format adapter. A format is an implementation detail of the file input type,
 never the core's vocabulary.
 _Avoid_: file type

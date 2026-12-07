@@ -101,7 +101,8 @@
 //! crate's types. Serialization formats get the same treatment as CLI
 //! frameworks: **adapters at the boundary** (the [`format`](mod@format)
 //! module), one
-//! per format — TOML, YAML, JSON — behind a single contract
+//! per format — TOML, YAML, JSON, and XML plist (`plist` feature) —
+//! behind a single contract
 //! ([`format::FormatAdapter`]) that parses text into `Value`, renders
 //! documented templates (and the editor schema directive that binds one
 //! to its JSON Schema), serializes, and edits files.
@@ -115,11 +116,12 @@
 //!   thing in every format: identical schema validation and strict-mode
 //!   accept/reject decisions. Unknown-key and `InvalidValue` errors
 //!   locate the offending token from the adapter's byte-span index in
-//!   TOML, YAML, and JSON (line/column at render time).
+//!   TOML, YAML, JSON, and plist (line/column at render time).
 //! - **Datetimes cross formats by schema, not by sniffing.** TOML has
 //!   first-class datetimes; in YAML and JSON they are written as strings
 //!   in TOML's four datetime spellings (offset date-time, local
-//!   date-time, local date, local time). A string becomes a
+//!   date-time, local date, local time), and plist writes UTC datetimes
+//!   as `<date>` and the other forms as those strings. A string becomes a
 //!   [`value::Datetime`] only when the schema declares the leaf as one —
 //!   adapters never guess types from a value's shape (no
 //!   "looks like a date" detection, no YAML Norway problem).
@@ -848,7 +850,7 @@
 //!
 //! All fallible operations return [`ClapfigError`]. Errors are designed to
 //! be user-facing: unknown keys include file paths and, when the span
-//! index locates the key, line numbers (TOML, YAML, and JSON), unknown
+//! index locates the key, line numbers (TOML, YAML, JSON, and plist), unknown
 //! scopes list the available ones, and missing
 //! prerequisites reference the builder method to call. See the [`error`]
 //! module for the full set.
