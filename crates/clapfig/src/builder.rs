@@ -4620,7 +4620,8 @@ mod tests {
             match builder.app_name("demo").no_env().build_resolver().err() {
                 Some(ClapfigError::UnknownFormat { name, available }) => {
                     assert_eq!(name, "yaml");
-                    assert_eq!(available, ["toml", "json"]);
+                    assert_eq!(available, crate::format::builtin_names());
+                    assert!(!available.iter().any(|f| f == "yaml"), "{available:?}");
                 }
                 other => panic!("expected UnknownFormat, got {other:?}"),
             }

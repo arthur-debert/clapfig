@@ -421,7 +421,7 @@ fn parse_document(text: &str) -> Result<Parsed, FormatError> {
 /// value — where an edit adds the root dict.
 fn parse_source(text: &str) -> Result<(Parsed, Option<Span>), FormatError> {
     // An empty file is "no config", matching TOML's empty document.
-    if text.trim().is_empty() {
+    if xml_trim(text).is_empty() {
         return Ok((Parsed::from_value(Value::Map(Map::new())), None));
     }
     let mut parser = Parser::new(text);
@@ -454,7 +454,18 @@ struct Parser<'a> {
 
 /// Whether an event is whitespace text between elements.
 fn is_blank(event: &Event<'_>) -> bool {
-    matches!(event, Event::Text(t) if t.xml10_content().chars().all(char::is_whitespace))
+    matches!(event, Event::Text(t) if t.xml10_content().chars().all(is_xml_space))
+}
+
+/// XML's whitespace: space, tab, line feed, carriage return. Other
+/// Unicode spaces (U+00A0, U+2003, …) are text.
+fn is_xml_space(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\n' | '\r')
+}
+
+/// `text` without leading and trailing XML whitespace.
+fn xml_trim(text: &str) -> &str {
+    text.trim_matches(is_xml_space)
 }
 
 impl<'a> Parser<'a> {
@@ -603,15 +614,15 @@ impl<'a> Parser<'a> {
             "string" => Value::String(self.text_content(&name)?),
             "integer" => {
                 let raw = self.text_content(&name)?;
-                self.integer(raw.trim(), self.span_from(at))?
+                self.integer(xml_trim(&raw), self.span_from(at))?
             }
             "real" => {
                 let raw = self.text_content(&name)?;
-                self.real(raw.trim(), self.span_from(at))?
+                self.real(xml_trim(&raw), self.span_from(at))?
             }
             "true" | "false" => {
                 let raw = self.text_content(&name)?;
-                if !raw.trim().is_empty() {
+                if !xml_trim(&raw).is_empty() {
                     return Err(self.error(
                         format!("<{name}/> at {} must be empty", walk_label(&self.path)),
                         self.span_from(at),
@@ -621,7 +632,7 @@ impl<'a> Parser<'a> {
             }
             "date" => {
                 let raw = self.text_content(&name)?;
-                self.date(raw.trim(), self.span_from(at))?
+                self.date(xml_trim(&raw), self.span_from(at))?
             }
             "data" => {
                 self.text_content(&name)?;
@@ -924,7 +935,7 @@ fn set_in_source(
 /// empty `<plist>` element when it has one, else as a new `<plist>`
 /// after the existing prologue and comments.
 fn seed_root_dict(source: &str, empty_plist: Option<Span>) -> String {
-    if source.trim().is_empty() {
+    if xml_trim(source).is_empty() {
         return render_document(&::plist::Value::Dictionary(::plist::Dictionary::new()));
     }
     match empty_plist {
@@ -932,7 +943,10 @@ fn seed_root_dict(source: &str, empty_plist: Option<Span>) -> String {
             let element = &source[span.start..span.end];
             let (before, after) = (&source[..span.start], &source[span.end..]);
             match element.strip_suffix("/>") {
-                Some(open) => format!("{before}{}>\n<dict/>\n</plist>{after}", open.trim_end()),
+                Some(open) => format!(
+                    "{before}{}>\n<dict/>\n</plist>{after}",
+                    open.trim_end_matches(is_xml_space)
+                ),
                 None => {
                     let close = span.start + element.rfind("</").expect("an open plist closes");
                     format!("{}<dict/>\n{}", &source[..close], &source[close..])
@@ -970,7 +984,7 @@ fn unset_in_source(source: &str, parsed: &Parsed, keys: &[&str]) -> Result<Strin
     {
         let rest = &source[end..];
         let line_end = rest.find('\n').map_or(rest.len(), |n| n + 1);
-        if rest[..line_end].trim().is_empty() {
+        if xml_trim(&rest[..line_end]).is_empty() {
             start = line_start;
             end += line_end;
         }
@@ -1815,6 +1829,25 @@ mod tests {
         let (message, _) =
             parse_err("<plist><dict><key>s</key><string>&bogus;</string></dict></plist>");
         assert!(message.contains("unknown entity &bogus;"), "{message}");
+    }
+
+    #[test]
+    fn only_xml_whitespace_is_blank() {
+        // U+00A0 is text to XML, not the whitespace between elements.
+        let (message, span) = parse_err("<plist><dict>\u{a0}</dict></plist>");
+        assert!(message.contains("unexpected text in a <dict>"), "{message}");
+        assert_eq!(span.start, "<plist><dict>".len());
+        let (message, _) =
+            parse_err("<plist><dict><key>n</key><integer>\u{2003}5</integer></dict></plist>");
+        assert!(message.contains("invalid <integer>"), "{message}");
+        let (message, _) = parse_err("\u{a0}");
+        assert!(
+            message.contains("before the plist root element"),
+            "{message}"
+        );
+        // XML whitespace around a number is still fine.
+        let map = parse_map("<plist><dict><key>n</key><integer>\r\n\t5 </integer></dict></plist>");
+        assert_eq!(map["n"], Value::Integer(5));
     }
 
     #[test]

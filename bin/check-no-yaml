@@ -1,3 +1,5 @@
 #!/bin/sh
 set -eu
 cargo test --locked -p clapfig --no-default-features --features clap,derive --lib
+# The optional plist feature must also work without YAML.
+cargo test --locked -p clapfig --no-default-features --features clap,derive,plist --lib
