@@ -16,27 +16,32 @@
 //!
 //! Parse returns `{value, spans}`: [`FormatAdapter::parse`] returns the
 //! value tree and a path → span index together ([`Parsed`], ADR-0005).
-//! Shipped adapters (TOML, YAML, JSON) fill the index so unknown-key
+//! Shipped adapters (TOML, YAML, JSON, plist) fill the index so unknown-key
 //! and `InvalidValue` errors locate the token from byte spans.
 //!
 //! Editor schema directives are format syntax too: the adapter spells the
 //! line that binds a generated file to its JSON Schema
 //! ([`FormatAdapter::schema_directive`]), which is why TOML has one and
-//! YAML and JSON refuse.
+//! YAML, JSON, and plist refuse.
 //!
 //! This module holds the contract and its pure data structures; the
-//! adapters themselves live in [`toml`], [`yaml`], and [`json`], and the
+//! adapters themselves live in [`toml`], [`yaml`], [`json`], and `plist`
+//! (behind the `plist` feature), and the
 //! shared walkers they drive — the schema → template traversal and the
 //! edit path-walk — live in the private `template` and `edit` submodules.
 
 pub(crate) mod edit;
 pub mod json;
+#[cfg(feature = "plist")]
+pub mod plist;
 pub(crate) mod template;
 pub mod toml;
 #[cfg(feature = "yaml")]
 pub mod yaml;
 
 pub use json::JsonAdapter;
+#[cfg(feature = "plist")]
+pub use plist::PlistAdapter;
 pub use toml::TomlAdapter;
 #[cfg(feature = "yaml")]
 pub use yaml::YamlAdapter;
@@ -631,20 +636,22 @@ impl FormatRegistry {
 
 /// Construct the built-in adapter for a canonical format name, if the name
 /// is known. The name set matches [`FormatAdapter::name`] of the shipped
-/// adapters: `"toml"`, `"yaml"`, `"json"`.
+/// adapters: `"toml"`, `"yaml"`, `"json"`, `"plist"`.
 pub(crate) fn builtin_adapter(name: &str) -> Option<Box<dyn FormatAdapter>> {
     match name {
         "toml" => Some(Box::new(toml::TomlAdapter)),
         #[cfg(feature = "yaml")]
         "yaml" => Some(Box::new(yaml::YamlAdapter)),
         "json" => Some(Box::new(json::JsonAdapter)),
+        #[cfg(feature = "plist")]
+        "plist" => Some(Box::new(plist::PlistAdapter)),
         _ => None,
     }
 }
 
 /// The canonical names of every built-in adapter, for error messages.
 pub(crate) fn builtin_names() -> Vec<String> {
-    ["toml", "yaml", "json"]
+    ["toml", "yaml", "json", "plist"]
         .into_iter()
         .filter(|name| builtin_adapter(name).is_some())
         .map(String::from)
@@ -861,6 +868,11 @@ mod tests {
             builtin_adapter_for_extension("json").unwrap().name(),
             "json"
         );
+        #[cfg(feature = "plist")]
+        assert_eq!(
+            builtin_adapter_for_extension("PLIST").unwrap().name(),
+            "plist"
+        );
         assert!(builtin_adapter_for_extension("ini").is_none());
     }
 
@@ -870,9 +882,13 @@ mod tests {
         #[cfg(feature = "yaml")]
         assert_eq!(builtin_adapter("yaml").unwrap().name(), "yaml");
         assert_eq!(builtin_adapter("json").unwrap().name(), "json");
+        #[cfg(feature = "plist")]
+        assert_eq!(builtin_adapter("plist").unwrap().name(), "plist");
         assert!(builtin_adapter("ini").is_none());
-        #[cfg(feature = "yaml")]
+        #[cfg(all(feature = "yaml", not(feature = "plist")))]
         assert_eq!(builtin_names(), ["toml", "yaml", "json"]);
+        #[cfg(all(feature = "yaml", feature = "plist"))]
+        assert_eq!(builtin_names(), ["toml", "yaml", "json", "plist"]);
     }
 
     #[test]
@@ -922,6 +938,19 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "plist")]
+    fn plist_adapter_declares_its_matrix_rows() {
+        // Plist's ADR-0002 row declares every operation; edits splice the
+        // source at the span index (ADR-0011).
+        for operation in ALL_OPERATIONS {
+            assert!(
+                plist::PlistAdapter.supports(operation),
+                "plist should declare {operation}"
+            );
+        }
+    }
+
+    #[test]
     fn only_toml_spells_the_editor_schema_directive() {
         // The directive is format syntax: TOML has one, YAML and JSON do
         // not, and the formats without one refuse rather than answering
@@ -935,6 +964,8 @@ mod tests {
             #[cfg(feature = "yaml")]
             &yaml::YamlAdapter,
             &json::JsonAdapter,
+            #[cfg(feature = "plist")]
+            &plist::PlistAdapter,
         ];
         for adapter in adapters {
             assert!(!adapter.supports(Operation::SchemaDirective));
@@ -969,6 +1000,8 @@ mod tests {
             #[cfg(feature = "yaml")]
             (&yaml::YamlAdapter, ""),
             (&json::JsonAdapter, ""),
+            #[cfg(feature = "plist")]
+            (&plist::PlistAdapter, ""),
         ] {
             let parsed = adapter.parse(text).unwrap();
             assert_eq!(parsed.value, Value::Map(Default::default()));
@@ -990,5 +1023,9 @@ mod tests {
         assert_eq!(yaml::YamlAdapter.extensions(), ["yaml", "yml"]);
         assert_eq!(json::JsonAdapter.name(), "json");
         assert_eq!(json::JsonAdapter.extensions(), ["json"]);
+        #[cfg(feature = "plist")]
+        assert_eq!(plist::PlistAdapter.name(), "plist");
+        #[cfg(feature = "plist")]
+        assert_eq!(plist::PlistAdapter.extensions(), ["plist"]);
     }
 }

@@ -48,17 +48,17 @@ The authoritative per-format contract. Any unsupported cell returns the single
 typed error (illustratively `UnsupportedByFormat { format, operation }`) —
 call sites never branch on format names.
 
-| Operation | TOML | JSON | YAML |
-| --- | --- | --- | --- |
-| Parse → `Value` + spans (ADR-0005) | yes (`toml_edit`, one parse) | yes (comment keys stripped; owned span walk, ADR-0007) | yes (aliases resolved; tags / merge keys → typed error; spans via yamlpath, ADR-0008) |
-| Template generation | yes (native comments) | yes (`"//"` keys) | yes (native comments) |
-| Editor schema directive | yes (`#:schema <reference>`, first line) | no | no |
-| Serialize `Value` | yes | yes (non-finite floats → typed error) | yes |
-| Edit: set / replace an existing value | yes, lossless (`toml_edit`) | yes (comments-as-data survive; formatting normalized, documented) | yes, targeted span patch (`yamlpatch`); byte-preserving outside the span |
-| Edit: create a missing key / path | yes | yes | yes |
-| Edit: create a missing file | yes (seed from generated template) | yes (seed) | yes (seed) |
-| Edit: unset | yes | yes | yes |
-| Known refusals | — | — | sequence-item replace; flow-style list append |
+| Operation | TOML | JSON | YAML | Plist (`plist` feature) |
+| --- | --- | --- | --- | --- |
+| Parse → `Value` + spans (ADR-0005) | yes (`toml_edit`, one parse) | yes (comment keys stripped; owned span walk, ADR-0007) | yes (aliases resolved; tags / merge keys → typed error; spans via yamlpath, ADR-0008) | yes (owned walk over `quick-xml`, ADR-0011; `<data>` → typed error) |
+| Template generation | yes (native comments) | yes (`"//"` keys) | yes (native comments) | yes (native `<!-- -->` comments) |
+| Editor schema directive | yes (`#:schema <reference>`, first line) | no | no | no |
+| Serialize `Value` | yes | yes (non-finite floats → typed error) | yes | yes (`plist` writer; text XML 1.0 cannot carry → typed error) |
+| Edit: set / replace an existing value | yes, lossless (`toml_edit`) | yes (comments-as-data survive; formatting normalized, documented) | yes, targeted span patch (`yamlpatch`); byte-preserving outside the span | yes, splice at the span index; byte-preserving outside the element |
+| Edit: create a missing key / path | yes | yes | yes | yes |
+| Edit: create a missing file | yes (seed from generated template) | yes (seed) | yes (seed) | yes (seed) |
+| Edit: unset | yes | yes | yes | yes |
+| Known refusals | — | — | sequence-item replace; flow-style list append | — |
 
 The editor schema directive is the row where the formats genuinely differ
 rather than merely spelling the same thing differently. TOML has a
@@ -88,5 +88,7 @@ key; adapters never silently coerce or drop.
 | YAML anchors / aliases | n/a | resolved at parse, invisible to the model | n/a | — |
 | YAML custom tags / merge keys | n/a | error (out of baseline; merge keys unsupported by the chosen parser) | n/a | — |
 | JSON `//` comment keys | n/a | n/a | stripped at parse (adapter-owned) | — |
+
+Plist's rows (`<data>`, `<date>`, text XML cannot carry) are in ADR-0011.
 
 The parity suite derives an expected-result test from every non-"direct" row.

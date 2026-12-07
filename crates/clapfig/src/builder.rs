@@ -3703,7 +3703,9 @@ mod tests {
     fn scoped_get_accepts_both_spellings_on_normalized_files() {
         // Scoped get reads the raw (un-normalized) file, so a kebab
         // document must answer for either action-key spelling — across
-        // all three formats.
+        // every built-in format.
+        #[cfg(feature = "plist")]
+        use crate::format::PlistAdapter;
         #[cfg(feature = "yaml")]
         use crate::format::YamlAdapter;
         use crate::format::{FormatAdapter, JsonAdapter, TomlAdapter};
@@ -3714,6 +3716,12 @@ mod tests {
             #[cfg(feature = "yaml")]
             ("demo.yaml", &YamlAdapter, "db:\n  pool-size: 42\n"),
             ("demo.json", &JsonAdapter, "{\"db\": {\"pool-size\": 42}}"),
+            #[cfg(feature = "plist")]
+            (
+                "demo.plist",
+                &PlistAdapter,
+                "<plist><dict><key>db</key><dict><key>pool-size</key><integer>42</integer></dict></dict></plist>",
+            ),
         ];
         for (name, adapter, content) in files {
             let path = dir.path().join(name);

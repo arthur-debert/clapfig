@@ -126,9 +126,10 @@ wins.
 
 A config file means the same thing whatever its format: identical schema
 validation and strict-mode accept/reject decisions. Unknown-key and
-`InvalidValue` errors locate the token from byte spans in TOML, YAML, and
-JSON. Values follow the TOML baseline; notably, **datetimes in YAML
-and JSON are written as strings**
+`InvalidValue` errors locate the token from byte spans in TOML, YAML, JSON,
+and plist. Values follow the TOML baseline; notably, **datetimes in YAML
+and JSON are written as strings** (plist writes UTC datetimes as `<date>`
+and every other datetime form as a string)
 using TOML's four datetime spellings (offset date-time, local date-time,
 local date, local time). Parsing never guesses at types — a string becomes a
 datetime only when the schema declares the field as one (so YAML's implicit

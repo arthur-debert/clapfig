@@ -2,7 +2,7 @@
 
 Rich, layered configuration for Rust applications. Define a struct, point at your files, and go.
 
-**clapfig** discovers, merges, and manages configuration from multiple sources — config files (TOML, YAML, or JSON), environment variables, and programmatic overrides — through a pure Rust builder API. The core library has **no dependency on any CLI framework**: you can use it in GUI apps, servers, or with any argument parser. For [clap](https://docs.rs/clap) users, an optional adapter provides drop-in `config gen|list|get|set|unset|schema` subcommands with zero boilerplate.
+**clapfig** discovers, merges, and manages configuration from multiple sources — config files (TOML, YAML, JSON, or XML plist), environment variables, and programmatic overrides — through a pure Rust builder API. The core library has **no dependency on any CLI framework**: you can use it in GUI apps, servers, or with any argument parser. For [clap](https://docs.rs/clap) users, an optional adapter provides drop-in `config gen|list|get|set|unset|schema` subcommands with zero boilerplate.
 
 Your struct is the schema: `#[derive(clapfig::Schema)]` captures types, defaults, enum sets, and doc comments, and every feature — loading, template generation, JSON Schema, persistence validation — reads from that one definition. Apps whose schema isn't known at compile time build the same schema at runtime instead.
 
@@ -12,7 +12,7 @@ Your struct is the schema: `#[derive(clapfig::Schema)]` captures types, defaults
 
 - **Struct as source of truth** — define settings as a Rust struct with defaults and `///` doc comments; the derive emits the full schema (types, enum sets, docs) available at runtime
 - **Layered merge** — defaults < config files < env vars < overrides, every layer sparse, [customizable precedence order](#layer-precedence)
-- **Multi-format config files** — TOML, YAML, and JSON behind one format-adapter contract: `.file_stem("myapp")` plus an ordered opt-in formats list (TOML-only by default) discovers `myapp.toml` / `myapp.yaml` / `myapp.json`; identical schema validation and strict-mode accept/reject decisions in every format, including unknown-key and `InvalidValue` line numbers and source snippets from byte spans; per-format capabilities are declared, and unsupported operations refuse with a typed error instead of degrading silently
+- **Multi-format config files** — TOML, YAML, JSON, and XML plist behind one format-adapter contract: `.file_stem("myapp")` plus an ordered opt-in formats list (TOML-only by default) discovers `myapp.toml` / `myapp.yaml` / `myapp.json`; identical schema validation and strict-mode accept/reject decisions in every format, including unknown-key and `InvalidValue` line numbers and source snippets from byte spans; per-format capabilities are declared, and unsupported operations refuse with a typed error instead of degrading silently
 - **Multi-path file search** — platform config dir, home, cwd, ancestor walk, or any path
 - **Search modes** — merge all found configs or use the first match
 - **Ancestor walk** — walk up from cwd to find project configs, with configurable boundary (`.git`, filesystem root)
@@ -134,9 +134,10 @@ Layers listed later override earlier ones. Omitting a layer excludes it from mer
 
 The default Cargo features include `yaml`. With `default-features = false`,
 TOML and JSON remain available; enabling `yaml` adds YAML parsing, generation
-and comment-preserving edits.
+and comment-preserving edits. The optional `plist` feature (off by default)
+adds XML property lists (`.plist`); binary plists are not supported.
 
-Config files can be TOML, YAML, or JSON. Formats are **opt-in and ordered** — the default is TOML only, never inferred from cargo features:
+Config files can be TOML, YAML, JSON, or XML plist. Formats are **opt-in and ordered** — the default is TOML only, never inferred from cargo features:
 
 ```rust
 let config: AppConfig = Clapfig::typed::<AppConfig>()
@@ -148,7 +149,7 @@ let config: AppConfig = Clapfig::typed::<AppConfig>()
 
 `.file_stem("myapp")` discovers `myapp.toml`, `myapp.yaml`/`myapp.yml`, or `myapp.json` in every search directory; more than one same-stem match **in the same directory** is a hard error naming both files. The first enabled format is the app's **preferred format**: `config gen` renders it, and `config set` creates `<stem>.<preferred extension>` when no file exists yet. The exact-name `.file_name("myapp.toml")` alternative enables only that extension's format — existing TOML-only callers are unchanged.
 
-Validation, strictness, and error behavior are identical in every format. Each format keeps its honest capabilities: TOML edits are lossless (`toml_edit`), JSON comments are `"//"`-keyed data and survive edits, and YAML edits are targeted span patches whose unsupported shapes refuse with a typed error rather than corrupting the file. See the [Config Command Guide](docs/config-command.md) for the per-format details.
+Validation, strictness, and error behavior are identical in every format. Each format keeps its honest capabilities: TOML edits are lossless (`toml_edit`), JSON comments are `"//"`-keyed data and survive edits, YAML edits are targeted span patches whose unsupported shapes refuse with a typed error rather than corrupting the file, and plist edits splice only the edited element, keeping XML comments and layout. See the [Config Command Guide](docs/config-command.md) for the per-format details.
 
 ## Demo
 
