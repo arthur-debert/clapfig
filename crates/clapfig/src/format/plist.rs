@@ -143,15 +143,19 @@ impl FormatAdapter for PlistAdapter {
         } else {
             source
         };
-        let parsed = parse_document(source)?;
-        if !parsed.spans.contains_key(&ConfigPath::new()) {
-            return Err(edit_error(
-                "the document has no root <dict> to edit".to_string(),
-            ));
-        }
+        let (parsed, empty_plist) = parse_source(source)?;
         match edit {
             FileEdit::Set { path, value, .. } => {
                 let keys = super::edit::map_key_segments(path, FORMAT)?;
+                // A document with no root value (`<plist/>`, comments only)
+                // is the empty config: give it an empty root dict, then
+                // insert into that. Unset needs none — its key is absent,
+                // which leaves the document unchanged.
+                if !parsed.spans.contains_key(&ConfigPath::new()) {
+                    let seeded = seed_root_dict(source, empty_plist);
+                    let parsed = parse_document(&seeded)?;
+                    return set_in_source(&seeded, &parsed, &keys, value);
+                }
                 set_in_source(source, &parsed, &keys, value)
             }
             FileEdit::Unset { path } => {
@@ -414,16 +418,25 @@ const MAX_DEPTH: usize = 128;
 /// One-pass parse: emit the [`Value`] tree and the span index together,
 /// applying the baseline mapping rules as elements are consumed.
 fn parse_document(text: &str) -> Result<Parsed, FormatError> {
+    parse_source(text).map(|(parsed, _)| parsed)
+}
+
+/// [`parse_document`], plus the span of a `<plist>` element that holds no
+/// value — where an edit adds the root dict.
+fn parse_source(text: &str) -> Result<(Parsed, Option<Span>), FormatError> {
     // An empty file is "no config", matching TOML's empty document.
     if text.trim().is_empty() {
-        return Ok(Parsed::from_value(Value::Map(Map::new())));
+        return Ok((Parsed::from_value(Value::Map(Map::new())), None));
     }
     let mut parser = Parser::new(text);
     let value = parser.document()?;
-    Ok(Parsed {
-        value,
-        spans: parser.spans,
-    })
+    Ok((
+        Parsed {
+            value,
+            spans: parser.spans,
+        },
+        parser.empty_plist,
+    ))
 }
 
 /// One XML event and the byte range it covers.
@@ -439,6 +452,8 @@ struct Parser<'a> {
     depth: usize,
     path: Vec<PathSegment>,
     spans: BTreeMap<ConfigPath, SpanEntry>,
+    /// The `<plist>` element's span when it holds no value.
+    empty_plist: Option<Span>,
 }
 
 /// Whether an event is whitespace text between elements.
@@ -459,6 +474,7 @@ impl<'a> Parser<'a> {
             depth: 0,
             path: Vec::new(),
             spans: BTreeMap::new(),
+            empty_plist: None,
         }
     }
 
@@ -538,7 +554,11 @@ impl<'a> Parser<'a> {
                 // Declarations and comments only: no config.
                 Event::Eof => return Ok(Value::Map(Map::new())),
                 Event::Start(s) if s.local_name().as_ref() == "plist" => {
-                    break self.plist_body()?;
+                    let body = self.plist_body()?;
+                    if body.is_none() {
+                        self.empty_plist = Some(self.span_from(token.span.start));
+                    }
+                    break body;
                 }
                 Event::Start(_) => break Some(self.value(token, None)?),
                 _ => return Err(self.unexpected(&token, "before the plist root element")),
@@ -904,6 +924,33 @@ fn set_in_source(
     Ok(text)
 }
 
+/// Give a document with no root value an empty root dict: inside its
+/// empty `<plist>` element when it has one, else as a new `<plist>`
+/// after the existing prologue and comments.
+fn seed_root_dict(source: &str, empty_plist: Option<Span>) -> String {
+    match empty_plist {
+        Some(span) => {
+            let element = &source[span.start..span.end];
+            let (before, after) = (&source[..span.start], &source[span.end..]);
+            match element.strip_suffix("/>") {
+                Some(open) => format!("{before}{}>\n<dict/>\n</plist>{after}", open.trim_end()),
+                None => {
+                    let close = span.start + element.rfind("</").expect("an open plist closes");
+                    format!("{}<dict/>\n{}", &source[..close], &source[close..])
+                }
+            }
+        }
+        None => {
+            let mut out = source.to_string();
+            if !out.ends_with('\n') {
+                out.push('\n');
+            }
+            out.push_str("<plist version=\"1.0\">\n<dict/>\n</plist>\n");
+            out
+        }
+    }
+}
+
 /// Remove `keys` by deleting its `<key>` through the end of its value —
 /// the whole lines when the entry has them to itself. A missing path
 /// leaves the document unchanged.
@@ -1106,6 +1153,13 @@ impl TemplateRenderer for PlistTemplate {
 
     const LEAVES_FIRST: bool = true;
 
+    /// Every schema field name becomes `<key>` text, so it must be text
+    /// XML 1.0 carries unchanged.
+    fn check_field_name(&self, name: &str) -> Result<(), FormatError> {
+        let path = [PathSegment::Key(name.to_string())];
+        check_text(name, "key", &path, serialize_error)
+    }
+
     fn leaf(
         &mut self,
         out: &mut String,
@@ -1120,7 +1174,6 @@ impl TemplateRenderer for PlistTemplate {
         match field.default {
             Some(default) => {
                 let mut path = vec![PathSegment::Key(name.to_string())];
-                check_text(name, "key", &path, serialize_error)?;
                 let value = to_plist(default, &mut path, serialize_error)?;
                 push_member(out, &indent, name, &value);
             }
@@ -2311,11 +2364,52 @@ mod tests {
     }
 
     #[test]
-    fn set_refuses_a_document_with_no_root_dict() {
-        let message = edit_message(
-            set("<!-- only a comment -->", &path("a"), &Value::Integer(1)).unwrap_err(),
-        );
-        assert!(message.contains("no root <dict>"), "{message}");
+    fn set_adds_a_root_dict_to_a_document_without_one() {
+        for (source, kept) in [
+            ("<plist version=\"1.0\"/>", "<plist version=\"1.0\">"),
+            (
+                "<?xml version=\"1.0\"?>\n<plist>\n</plist>\n",
+                "<?xml version=\"1.0\"?>",
+            ),
+            ("<plist></plist>", "<plist>"),
+            ("<!-- only a comment -->", "<!-- only a comment -->"),
+        ] {
+            let out = set(source, &path("db.port"), &Value::Integer(1)).unwrap();
+            assert!(out.starts_with(kept), "{source:?} -> {out}");
+            assert_eq!(
+                parse_map(&out)["db"].as_map().unwrap()["port"],
+                Value::Integer(1),
+                "{source:?} -> {out}"
+            );
+        }
+    }
+
+    #[test]
+    fn unset_on_a_document_with_no_root_dict_is_a_no_op() {
+        for source in ["<plist version=\"1.0\"/>", "<!-- only a comment -->\n"] {
+            assert_eq!(unset(source, &path("port")).unwrap(), source);
+        }
+    }
+
+    #[test]
+    fn template_refuses_field_names_xml_cannot_carry() {
+        let nested = RtSchema::object("App")
+            .nested(
+                "a\rb",
+                RtSchema::object("Inner").field("x", Field::integer().default(1i64)),
+            )
+            .build();
+        let defaultless = RtSchema::object("App")
+            .field("c\rd", Field::string())
+            .build();
+        for schema in [nested, defaultless] {
+            match PlistAdapter.template(&Shape::Object(schema)).unwrap_err() {
+                FormatError::Serialize { message, .. } => {
+                    assert!(message.contains("U+000D"), "{message}");
+                }
+                other => panic!("expected a serialize error, got {other:?}"),
+            }
+        }
     }
 
     #[test]
