@@ -133,24 +133,16 @@ impl FormatAdapter for PlistAdapter {
     }
 
     fn edit(&self, source: &str, edit: FileEdit<'_>) -> Result<String, FormatError> {
-        // A missing file is seeded from the template before the edit
-        // reaches this adapter, but direct callers may hand an empty
-        // document — start those from the empty dictionary.
-        let empty;
-        let source = if source.trim().is_empty() {
-            empty = render_document(&::plist::Value::Dictionary(::plist::Dictionary::new()));
-            empty.as_str()
-        } else {
-            source
-        };
         let (parsed, empty_plist) = parse_source(source)?;
         match edit {
             FileEdit::Set { path, value, .. } => {
                 let keys = super::edit::map_key_segments(path, FORMAT)?;
-                // A document with no root value (`<plist/>`, comments only)
-                // is the empty config: give it an empty root dict, then
-                // insert into that. Unset needs none — its key is absent,
-                // which leaves the document unchanged.
+                // A document with no root value (empty, `<plist/>`,
+                // comments only) is the empty config: give it an empty
+                // root dict, then insert into that. Unset needs none — its
+                // key is absent, which leaves the document unchanged. (A
+                // missing file is seeded from the template before the
+                // edit reaches this adapter.)
                 if !parsed.spans.contains_key(&ConfigPath::new()) {
                     let seeded = seed_root_dict(source, empty_plist);
                     let parsed = parse_document(&seeded)?;
@@ -241,19 +233,23 @@ fn plist_date(d: &Datetime) -> Option<::plist::Date> {
     (round_trip == *d).then_some(date)
 }
 
-/// Refuse text XML 1.0 cannot carry unchanged: control characters outside
-/// tab and line feed (a carriage return included — XML line-end
-/// normalization would turn it into a line feed on the next read), and
-/// the noncharacters U+FFFE / U+FFFF.
+/// Whether XML 1.0 cannot hold `c` at all: control characters other than
+/// tab, line feed, and carriage return, and the noncharacters U+FFFE /
+/// U+FFFF.
+fn not_xml_char(c: char) -> bool {
+    (c < '\u{20}' && !matches!(c, '\t' | '\n' | '\r')) || c == '\u{FFFE}' || c == '\u{FFFF}'
+}
+
+/// Refuse text XML 1.0 cannot carry unchanged: characters it cannot hold
+/// ([`not_xml_char`]), and a carriage return, which XML line-end
+/// normalization would turn into a line feed on the next read.
 fn check_text(
     text: &str,
     what: &str,
     path: &[PathSegment],
     error_at: ErrorAt,
 ) -> Result<(), FormatError> {
-    let bad = text
-        .chars()
-        .find(|&c| (c < '\u{20}' && c != '\t' && c != '\n') || c == '\u{FFFE}' || c == '\u{FFFF}');
+    let bad = text.chars().find(|&c| not_xml_char(c) || c == '\r');
     match bad {
         Some(c) => Err(error_at(format!(
             "{what} at {} contains U+{:04X}, which an XML property list cannot carry unchanged",
@@ -928,6 +924,9 @@ fn set_in_source(
 /// empty `<plist>` element when it has one, else as a new `<plist>`
 /// after the existing prologue and comments.
 fn seed_root_dict(source: &str, empty_plist: Option<Span>) -> String {
+    if source.trim().is_empty() {
+        return render_document(&::plist::Value::Dictionary(::plist::Dictionary::new()));
+    }
     match empty_plist {
         Some(span) => {
             let element = &source[span.start..span.end];
@@ -1456,8 +1455,17 @@ fn push_prose(out: &mut String, indent: &str, line: &str) {
     }
 }
 
+/// Doc prose as comment text: characters XML cannot hold are spelled
+/// `U+0007`, and each `--` is split with a space.
 fn prose_comment(line: &str) -> String {
-    let mut text = line.trim_end().to_string();
+    let mut text = String::with_capacity(line.len());
+    for c in line.trim_end().chars() {
+        if not_xml_char(c) {
+            let _ = write!(text, "U+{:04X}", u32::from(c));
+        } else {
+            text.push(c);
+        }
+    }
     while text.contains("--") {
         text = text.replace("--", "- -");
     }
@@ -2410,6 +2418,30 @@ mod tests {
                 other => panic!("expected a serialize error, got {other:?}"),
             }
         }
+    }
+
+    #[test]
+    fn unset_on_an_empty_document_returns_it_unchanged() {
+        for source in ["", "  \n"] {
+            assert_eq!(unset(source, &path("port")).unwrap(), source);
+        }
+    }
+
+    #[test]
+    fn doc_prose_spells_characters_xml_cannot_hold() {
+        let schema = RtSchema::object("App")
+            .doc("bell\u{7}here")
+            .field("a", Field::string().doc("nul\u{0}x").default("v"))
+            .build();
+        let text = PlistAdapter.template(&Shape::Object(schema)).unwrap();
+        assert!(text.contains("<!-- bellU+0007here -->"), "{text}");
+        assert!(text.contains("<!-- nulU+0000x -->"), "{text}");
+        assert!(!text.chars().any(not_xml_char), "{text:?}");
+        assert_eq!(parse_map(&text)["a"], Value::String("v".into()));
+        assert_eq!(
+            PlistAdapter.display_comment("a\u{1b}b"),
+            "<!-- aU+001Bb -->"
+        );
     }
 
     #[test]
