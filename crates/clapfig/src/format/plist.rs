@@ -452,9 +452,16 @@ struct Parser<'a> {
     empty_plist: Option<Span>,
 }
 
-/// Whether an event is whitespace text between elements.
+/// Whether an event is whitespace between elements: XML whitespace
+/// written directly, as a character reference (`&#10;`), or in a CDATA
+/// section — as `plist` reads it.
 fn is_blank(event: &Event<'_>) -> bool {
-    matches!(event, Event::Text(t) if t.xml10_content().chars().all(is_xml_space))
+    match event {
+        Event::Text(t) => t.xml10_content().chars().all(is_xml_space),
+        Event::CData(c) => c.xml10_content().chars().all(is_xml_space),
+        Event::GeneralRef(r) => matches!(r.resolve_char_ref(), Ok(Some(c)) if is_xml_space(c)),
+        _ => false,
+    }
 }
 
 /// XML's whitespace: space, tab, line feed, carriage return. Other
@@ -1848,6 +1855,16 @@ mod tests {
         // XML whitespace around a number is still fine.
         let map = parse_map("<plist><dict><key>n</key><integer>\r\n\t5 </integer></dict></plist>");
         assert_eq!(map["n"], Value::Integer(5));
+    }
+
+    #[test]
+    fn whitespace_written_as_references_or_cdata_is_blank() {
+        let map = parse_map(
+            "<plist>&#10;<dict>&#9;<key>a</key>&#x20;<integer>1</integer><![CDATA[ \n]]></dict>&#13;</plist>",
+        );
+        assert_eq!(map["a"], Value::Integer(1));
+        let (message, _) = parse_err("<plist><dict>&#65;</dict></plist>");
+        assert!(message.contains("unexpected text in a <dict>"), "{message}");
     }
 
     #[test]
