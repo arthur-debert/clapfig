@@ -2,7 +2,15 @@
 
 ## Unreleased
 
-- Add an optional `plist` feature for XML property-list configuration files (`.plist`), off by default. Parsing locates errors in the source, `config gen` writes templates documented with XML comments, and `config set` / `config unset` splice the file so comments and layout outside the edited element are kept. `<data>` elements, integers outside `i64`, and text XML 1.0 cannot carry are typed errors. Binary plists are not supported. See ADR-0011.
+## 0.28.0 - 2026-12-08
+
+- **Plist configuration files** ([#210](https://github.com/arthur-debert/clapfig/pull/210)): a new optional `plist` feature, off by default, adds XML property lists (`.plist`) as a fourth format. Enable it with `features = ["plist"]` and list `"plist"` in `.formats([...])`, or name a `.plist` file directly.
+  - Parse, validation and unknown-key errors point at the offending element, as in TOML, YAML and JSON.
+  - `config gen` writes a template documented with `<!-- -->` comments; commented examples uncomment by deleting their comment markers.
+  - `config set` and `config unset` change only the edited element, so comments and layout elsewhere in the file stay as they were. Every edit is re-read before the file is written and refuses with a typed error if it does not read back as requested.
+  - `<date>` reads as an offset datetime; only UTC datetimes are written back as `<date>`, other forms as strings the schema converts. `<data>` elements, integers outside `i64`, and text XML 1.0 cannot carry are typed errors. Binary plists are not supported.
+  - Design: ADR-0011.
+- Install snippets now reference 0.28.
 
 ## 0.27.0 - 2026-12-05
 

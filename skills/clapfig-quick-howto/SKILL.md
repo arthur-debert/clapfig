@@ -19,7 +19,7 @@ win. This is the minimal adoption path for Clapfig 0.25.
 
 ```toml
 [dependencies]
-clapfig = "0.25"
+clapfig = "0.28"
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 ```
