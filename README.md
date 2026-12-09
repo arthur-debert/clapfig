@@ -229,7 +229,11 @@ scripts/quality
 
 `scripts/quality` checks JSON, YAML, and Markdown formatting, runs ShellCheck, rustfmt, and Clippy, runs the library tests without the `yaml` feature (`bin/check-no-yaml`) and the full test suite, and builds the documentation with warnings denied.
 
-Cargo compiles through sccache (`.cargo/config.toml`). The dev shell chooses its storage in `scripts/cache-env.sh`: a `clapfig` subdirectory of the local cache disk named by `SCCACHE_DIR` (or the dev-device settings) when it exists, and otherwise the shared GCS bucket, with the key from `SCCACHE_GCS_KEY` or your Doppler login. `scripts/check-cache` compiles a probe twice and fails unless sccache wrote it and read it back.
+Cargo compiles through sccache. With a writable `SCCACHE_DIR`, builds use the
+workstation’s shared cache directory and daemon. The client honors the configured
+socket or port and defaults to port 4226. Without a local cache disk, the shell
+uses the repository’s GCS prefix and server port. `scripts/check-cache` compiles
+a probe twice to verify a write and a hit.
 
 ### Releasing
 
