@@ -232,8 +232,9 @@ scripts/quality
 Cargo compiles through sccache. With a writable `SCCACHE_DIR`, builds use the
 workstation’s shared cache directory and daemon. The client honors the configured
 socket or port and defaults to port 4226. Without a local cache disk, the shell
-uses the repository’s GCS prefix and server port. `scripts/check-cache` compiles
-a probe twice to verify a write and a hit.
+uses the repository’s prefix in the shared Cloudflare R2 bucket and the
+repository’s server port. `scripts/check-cache` compiles a probe twice to verify
+a write and a hit.
 
 ### Releasing
 
@@ -244,6 +245,6 @@ scripts/release/publish patch
 scripts/release/publish patch --execute
 ```
 
-Dispatch the same publisher with `gh workflow run publish.yml --ref main -f bump=patch`; `minor` and `major` are also accepted. The workflow loads `RELEASE_TOKEN`, `CARGO_REGISTRY_TOKEN` and `SCCACHE_GCS_KEY` from Doppler's `github/prd` config through the repository secret `DOPPLER_TOKEN` (a read-only service token), and its tag push starts `github-release.yml`.
+Dispatch the same publisher with `gh workflow run publish.yml --ref main -f bump=patch`; `minor` and `major` are also accepted. The workflow loads `RELEASE_TOKEN`, `CARGO_REGISTRY_TOKEN` and `SCCACHE_R2_KEY` from Doppler's `github/prd` config through the repository secret `DOPPLER_TOKEN` (a read-only service token), and its tag push starts `github-release.yml`.
 
 For a published tag, `scripts/release/verify-published vMAJOR.MINOR.PATCH` checks both crates on crates.io against its commit. `scripts/release/github vMAJOR.MINOR.PATCH` verifies the packages and creates the matching GitHub release if absent.

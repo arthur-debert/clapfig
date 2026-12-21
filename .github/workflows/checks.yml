@@ -31,7 +31,7 @@ jobs:
 
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
 
-      # Exports SCCACHE_GCS_KEY, which scripts/cache-env.sh hands to sccache.
+      # Exports SCCACHE_R2_KEY, which scripts/cache-env.sh hands to sccache.
       - name: Load secrets from Doppler
         if: env.DOPPLER_TOKEN != ''
         uses: DopplerHQ/secrets-fetch-action@451892f16195f9ac360e1a5bcbf0b5fd0e957534 # v2.0.0
@@ -39,7 +39,7 @@ jobs:
           doppler-token: ${{ env.DOPPLER_TOKEN }}
           inject-env-vars: true
 
-      # Without the GCS key, scripts/cache-env.sh uses a local cache directory;
+      # Without the R2 key, scripts/cache-env.sh uses a local cache directory;
       # this one starts empty, so such a run compiles everything.
       - name: Use a runner-local compiler cache
         if: env.DOPPLER_TOKEN == ''

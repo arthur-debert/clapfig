@@ -3,33 +3,28 @@
 # sccache (.cargo/config.toml); this chooses where sccache keeps its outputs.
 # A machine with a local cache disk uses it: SCCACHE_DIR from the environment,
 # or from the dev-device settings when the session did not inherit them.
-# Every other machine, CI included, uses the shared GCS bucket.
+# Every other machine, CI included, uses the shared Cloudflare R2 bucket.
 
 clapfig_device_env=/Volumes/code/projects/dotfiles/devdevice/env.sh
 
-# The key is written atomically so two shells can start at once; the sccache
-# server rereads this file when it refreshes its Google credentials.
-clapfig_write_gcs_key() (
-	set -u
-	umask 077
-	local dir key
-	dir=$(dirname "$SCCACHE_GCS_KEY_PATH")
-	mkdir -p "$dir" || return 1
-	key=$(mktemp "$dir/key.XXXXXXXX") || return 1
-	trap 'rm -f "$key"' EXIT
-	cat >"$key" || return 1
-	jq -e '.type == "service_account" and (.private_key | length > 0)' "$key" >/dev/null || return 1
-	mv "$key" "$SCCACHE_GCS_KEY_PATH"
-)
-
-# CI passes the base64 service-account key as SCCACHE_GCS_KEY; a workstation
-# reads the same secret from Doppler.
-clapfig_gcs_key() {
-	if [[ -n ${SCCACHE_GCS_KEY:-} ]]; then
-		printf '%s' "$SCCACHE_GCS_KEY" | base64 --decode
-	else
-		doppler secrets get SCCACHE_GCS_KEY --project github --config prd --plain | base64 --decode
+# Exports the R2 credential that sccache's S3 backend reads. CI passes it as
+# SCCACHE_R2_KEY, base64 of a JSON object with access_key_id and
+# secret_access_key; a workstation reads the same secret from Doppler.
+clapfig_export_r2_key() {
+	local key id secret
+	if [[ -n ${SCCACHE_R2_KEY:-} ]]; then
+		key=$SCCACHE_R2_KEY
+	elif ! key=$(doppler secrets get SCCACHE_R2_KEY --project github --config prd --plain) || [[ -z $key ]]; then
+		echo "cache-env: no R2 credential for sccache; set SCCACHE_R2_KEY or sign in to Doppler" >&2
+		return 1
 	fi
+	if ! key=$(printf '%s' "$key" | base64 --decode) ||
+		! id=$(jq -er '.access_key_id | strings | select(length > 0)' <<<"$key" 2>/dev/null) ||
+		! secret=$(jq -er '.secret_access_key | strings | select(length > 0)' <<<"$key" 2>/dev/null); then
+		echo "cache-env: SCCACHE_R2_KEY is not base64 JSON with access_key_id and secret_access_key" >&2
+		return 1
+	fi
+	export AWS_ACCESS_KEY_ID=$id AWS_SECRET_ACCESS_KEY=$secret
 }
 
 clapfig_server_listening() {
@@ -64,12 +59,17 @@ if [[ -n ${SCCACHE_DIR:-} && -d $SCCACHE_DIR && -w $SCCACHE_DIR ]]; then
 		unset SCCACHE_CACHE_SIZE
 	fi
 	# The first compiler request starts the workstation daemon at this endpoint.
-	# Drop an inherited cloud daemon port when switching to disk storage.
-	if [[ -n ${SCCACHE_GCS_BUCKET:-} && ${SCCACHE_SERVER_PORT:-} == "${PROJECT_GCS_SCCACHE_PORT:-4290}" ]]; then
-		unset SCCACHE_SERVER_PORT
+	# Drop an inherited cloud daemon port when switching to disk storage, and
+	# the AWS variables, which hold the R2 credential only when the cloud
+	# configuration was inherited; a developer's own are kept.
+	if [[ -n ${SCCACHE_BUCKET:-} ]]; then
+		if [[ ${SCCACHE_SERVER_PORT:-} == "${PROJECT_R2_SCCACHE_PORT:-4290}" ]]; then
+			unset SCCACHE_SERVER_PORT
+		fi
+		unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
 	fi
-	unset PROJECT_GCS_SCCACHE_PORT
-	unset "${!SCCACHE_GCS_@}"
+	unset PROJECT_R2_SCCACHE_PORT
+	unset SCCACHE_BUCKET SCCACHE_ENDPOINT SCCACHE_REGION "${!SCCACHE_S3_@}"
 	if [[ -n ${SCCACHE_SERVER_UDS:-} ]]; then
 		unset SCCACHE_SERVER_PORT
 	else
@@ -77,32 +77,28 @@ if [[ -n ${SCCACHE_DIR:-} && -d $SCCACHE_DIR && -w $SCCACHE_DIR ]]; then
 	fi
 else
 	unset SCCACHE_DIR SCCACHE_CACHE_SIZE SCCACHE_SERVER_UDS
-	export SCCACHE_GCS_BUCKET=code-reviews-gh-sccache
-	export SCCACHE_GCS_KEY_PREFIX=arthur-debert/clapfig
-	export SCCACHE_GCS_RW_MODE=READ_WRITE
-	export SCCACHE_GCS_KEY_PATH="${XDG_CACHE_HOME:-$HOME/.cache}/clapfig/gcs/key.json"
+	export SCCACHE_BUCKET=sccache
+	export SCCACHE_ENDPOINT=https://cd0cd119b809bc72c7b0f428db18c7cf.r2.cloudflarestorage.com
+	export SCCACHE_REGION=auto
+	export SCCACHE_S3_KEY_PREFIX=arthur-debert/clapfig
 	export SCCACHE_SERVER_PORT=4290
-	export PROJECT_GCS_SCCACHE_PORT=$SCCACHE_SERVER_PORT
-	clapfig_gcs_key | clapfig_write_gcs_key || {
-		echo "cache-env: no GCS credential for sccache; set SCCACHE_GCS_KEY or sign in to Doppler" >&2
-		return 1
-	}
-	unset SCCACHE_GCS_KEY
-	# GCS answers concurrent startup checks with HTTP 429, and a server that
-	# got one stays read-only. Start the server here and accept it only once
-	# it writes to this bucket and prefix, retrying with backoff.
-	clapfig_gcs_location="name: $SCCACHE_GCS_BUCKET, prefix: /$SCCACHE_GCS_KEY_PREFIX/"
+	export PROJECT_R2_SCCACHE_PORT=$SCCACHE_SERVER_PORT
+	clapfig_export_r2_key || return 1
+	unset SCCACHE_R2_KEY
+	# Start the server here and accept it only once it reports the R2 store
+	# read-write, retrying with backoff.
+	clapfig_r2_location="s3, name: $SCCACHE_BUCKET, prefix: /$SCCACHE_S3_KEY_PREFIX/"
 	for clapfig_attempt in 1 2 3 4 5 6; do
 		if clapfig_server_listening; then
-			clapfig_server_uses "$clapfig_gcs_location" ReadWrite && break
+			clapfig_server_uses "$clapfig_r2_location" ReadWrite && break
 			sccache --stop-server >/dev/null 2>&1 || true
 		fi
 		if ((clapfig_attempt == 6)); then
-			echo "cache-env: the sccache server could not write to GCS ($clapfig_gcs_location)" >&2
+			echo "cache-env: the sccache server could not write to R2 ($clapfig_r2_location)" >&2
 			return 1
 		fi
 		((clapfig_attempt == 1)) || sleep $((1 << (clapfig_attempt - 2)))
 		sccache --start-server >/dev/null 2>&1 || true
 	done
-	unset clapfig_attempt clapfig_gcs_location
+	unset clapfig_attempt clapfig_r2_location
 fi
