@@ -19,8 +19,8 @@ sccache rustc --crate-name probe --crate-type rlib --emit=link --out-dir . probe
 after=$(stats)
 jq -r '{cache_location, hits: .stats.cache_hits.counts, writes: .stats.cache_writes,
         write_errors: .stats.cache_write_errors}' <<<"$after"
-if [[ -n ${SCCACHE_GCS_BUCKET:-} ]]; then
-	location="$SCCACHE_GCS_BUCKET"
+if [[ -n ${SCCACHE_BUCKET:-} ]]; then
+	location="s3, name: $SCCACHE_BUCKET, prefix: /$SCCACHE_S3_KEY_PREFIX/"
 else
 	location="$SCCACHE_DIR"
 fi

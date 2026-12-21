@@ -32,7 +32,7 @@ jobs:
 
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
 
-      # Exports RELEASE_TOKEN, CARGO_REGISTRY_TOKEN and SCCACHE_GCS_KEY from
+      # Exports RELEASE_TOKEN, CARGO_REGISTRY_TOKEN and SCCACHE_R2_KEY from
       # Doppler's github/prd config without writing into the checkout, which
       # cargo-release requires to be clean.
       - name: Load secrets from Doppler
